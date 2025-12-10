@@ -34,3 +34,6 @@ yarn-error.log*
 # Temporary files
 *.tmp
 .cache/
+
+# Large source data files (already processed into state-specific files)
+Block-Groups/
