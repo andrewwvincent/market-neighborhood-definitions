@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neighborhood & Markets Map</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Layer Control Panel */
+        .layer-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
+            width: 320px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+
+        .panel-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .panel-header h2 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .panel-header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .panel-content {
+            padding: 20px;
+        }
+
+        .layer-item {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .layer-item:hover {
+            border-color: #667eea;
+        }
+
+        .layer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .layer-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .layer-title h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .layer-icon {
+            width: 20px;
+            height: 20px;
+            color: #6b7280;
+        }
+
+        .layer-description {
+            font-size: 12px;
+            color: #6b7280;
+            margin-bottom: 12px;
+        }
+
+        .toggle-btn {
+            background: #f3f4f6;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+            color: #6b7280;
+        }
+
+        .toggle-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .toggle-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .layer-controls {
+            border-top: 1px solid #f3f4f6;
+            padding-top: 12px;
+            margin-top: 12px;
+        }
+
+        .control-group {
+            margin-bottom: 12px;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #4b5563;
+            margin-bottom: 6px;
+        }
+
+        .control-value {
+            background: #f3f4f6;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #e5e7eb;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+        }
+
+        input[type="color"] {
+            width: 40px;
+            height: 28px;
+            border: 1px solid #e5e7eb;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .info-box {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 16px;
+            max-width: 300px;
+        }
+
+        .info-box h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 8px;
+        }
+
+        .info-box p {
+            font-size: 13px;
+            color: #6b7280;
+            line-height: 1.5;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2000;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            display: none;
+        }
+
+        .loading.active {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid #f3f4f6;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .layer-panel {
+                width: calc(100vw - 40px);
+            }
+            
+            .info-box {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Map Container -->
+    <div id="map"></div>
+
+    <!-- Layer Control Panel -->
+    <div class="layer-panel">
+        <div class="panel-header">
+            <h2>🗺️ Map Layers</h2>
+            <p>Control layer visibility and styling</p>
+            
+            <!-- State Selector (inside header with white text) -->
+            <div style="margin-top: 16px;">
+                <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: white;">
+                    Select State
+                </label>
+                <select id="state-selector" onchange="changeState(this.value)" 
+                        style="width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.3); 
+                               background: white; color: #333; font-size: 14px; cursor: pointer;">
+                    <option value="MA">Massachusetts</option>
+                    <option value="TX">Texas</option>
+                </select>
+                <div id="state-info" style="margin-top: 8px; font-size: 11px; color: rgba(255,255,255,0.9);">
+                    Loading...
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel-content">
+            <!-- Block Groups Layer -->
+            <div class="layer-item">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">📍</span>
+                        <h3>Block Groups</h3>
+                    </div>
+                    <button class="toggle-btn active" id="toggle-blockgroups" onclick="toggleLayer('blockGroups')">
+                        👁️ Visible
+                    </button>
+                </div>
+                <p class="layer-description">Census Block Groups - smallest geographic unit</p>
+                <div class="layer-controls" id="controls-blockgroups">
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Opacity</span>
+                            <span class="control-value" id="opacity-blockgroups-value">60%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="60" 
+                               oninput="updateOpacity('blockGroups', this.value)">
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Fill Color</span>
+                            <input type="color" value="#3b82f6" 
+                                   onchange="updateColor('blockGroups', this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Large Places Layer -->
+            <div class="layer-item">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🏙️</span>
+                        <h3>Large Places</h3>
+                    </div>
+                    <button class="toggle-btn" id="toggle-largeplaces" onclick="toggleLayer('largePlaces')">
+                        👁️‍🗨️ Hidden
+                    </button>
+                </div>
+                <p class="layer-description">Major cities (e.g., Dallas, Houston, Boston)</p>
+                <div class="layer-controls" id="controls-largeplaces" style="display: none;">
+                    <div class="control-group">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="show-bg-large" onchange="togglePlaceBlockGroups('large', this.checked)">
+                            <span>Show Block Groups</span>
+                        </label>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Opacity</span>
+                            <span class="control-value" id="opacity-largeplaces-value">35%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="35" 
+                               oninput="updateOpacity('largePlaces', this.value)">
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Fill Color</span>
+                            <input type="color" value="#dc2626" 
+                                   onchange="updateColor('largePlaces', this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Medium Places Layer -->
+            <div class="layer-item">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🏛️</span>
+                        <h3>Medium Places</h3>
+                    </div>
+                    <button class="toggle-btn" id="toggle-mediumplaces" onclick="toggleLayer('mediumPlaces')">
+                        👁️‍🗨️ Hidden
+                    </button>
+                </div>
+                <p class="layer-description">Mid-size cities and towns</p>
+                <div class="layer-controls" id="controls-mediumplaces" style="display: none;">
+                    <div class="control-group">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="show-bg-medium" onchange="togglePlaceBlockGroups('medium', this.checked)">
+                            <span>Show Block Groups</span>
+                        </label>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Opacity</span>
+                            <span class="control-value" id="opacity-mediumplaces-value">30%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="30" 
+                               oninput="updateOpacity('mediumPlaces', this.value)">
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Fill Color</span>
+                            <input type="color" value="#ec4899" 
+                                   onchange="updateColor('mediumPlaces', this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Small Places Layer -->
+            <div class="layer-item">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🏘️</span>
+                        <h3>Small Places</h3>
+                    </div>
+                    <button class="toggle-btn" id="toggle-smallplaces" onclick="toggleLayer('smallPlaces')">
+                        👁️‍🗨️ Hidden
+                    </button>
+                </div>
+                <p class="layer-description">Small towns and communities (e.g., Highland Park)</p>
+                <div class="layer-controls" id="controls-smallplaces" style="display: none;">
+                    <div class="control-group">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="show-bg-small" onchange="togglePlaceBlockGroups('small', this.checked)">
+                            <span>Show Block Groups</span>
+                        </label>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Opacity</span>
+                            <span class="control-value" id="opacity-smallplaces-value">25%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="25" 
+                               oninput="updateOpacity('smallPlaces', this.value)">
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Fill Color</span>
+                            <input type="color" value="#a855f7" 
+                                   onchange="updateColor('smallPlaces', this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Counties Layer (Markets) -->
+            <div class="layer-item">
+                <div class="layer-header">
+                    <div class="layer-title">
+                        <span class="layer-icon">🏙️</span>
+                        <h3>Counties (Markets)</h3>
+                    </div>
+                    <button class="toggle-btn" id="toggle-counties" onclick="toggleLayer('counties')">
+                        👁️‍🗨️ Hidden
+                    </button>
+                </div>
+                <p class="layer-description">County boundaries serving as market areas</p>
+                <div class="layer-controls" id="controls-counties" style="display: none;">
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Opacity</span>
+                            <span class="control-value" id="opacity-counties-value">30%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="30" 
+                               oninput="updateOpacity('counties', this.value)">
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>Fill Color</span>
+                            <input type="color" value="#f59e0b" 
+                                   onchange="updateColor('counties', this.value)">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Info Box -->
+    <div class="info-box" id="info-box">
+        <h3>💡 Getting Started</h3>
+        <p>Select a state from the dropdown to load its data. Toggle layers to explore different geographic boundaries.</p>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <span>Loading map data...</span>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- State Configuration -->
+    <script src="states-config.js"></script>
+    
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>
